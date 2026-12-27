@@ -1,0 +1,95 @@
+"use client";
+import { useMemo, useState } from "react";
+import { getDeen, setAdhkar, setPrayer, setRawatib, toggleMode } from "@/data/deen";
+import { useLive } from "@/data/useLive";
+import type { Prayer } from "@/data/types";
+import { addDays } from "@/domain/day/day";
+import { activeModes, requirementFor } from "@/domain/modes/modes";
+import { score } from "@/domain/score/score";
+import { useToday } from "@/shared/stores/useToday";
+const prayers: [Prayer, string][] = [["fajr", "الفجر"], ["dhuhr", "الظهر"], ["asr", "العصر"], ["maghrib", "المغرب"], ["isha", "العشاء"]];
+const TARGET = 8;
+const card = "rounded-2xl border border-border bg-card p-4";
+const btn = "min-h-11 min-w-11 rounded-xl border border-border px-4 transition duration-150 active:scale-[0.98] disabled:opacity-40 aria-pressed:bg-primary aria-pressed:text-on-primary";
+
+export default function DeenPage() {
+  const today = useToday();
+  const [back, setBack] = useState(0);
+  const day = today ? addDays(today, -back) : "";
+  const query = useMemo(() => async () => (day ? getDeen(day) : null), [day]);
+  const data = useLive(query, null);
+  if (!today || !data || data.day !== day) return null;
+
+  const modes = activeModes(data.periods, day);
+  const fard = requirementFor("fard", modes);
+  const rawatib = requirementFor("rawatib", modes);
+  const percent = score([
+    ...prayers.map(([id]) => ({ done: data.prayers.some((p) => p.prayer === id) ? 1 : 0, target: 1, requirement: fard })),
+    { done: data.rakaat, target: TARGET, requirement: rawatib },
+    ...(["morning", "evening"] as const).map((period) => ({
+      done: data.adhkar.some((a) => a.period === period && a.done) ? 1 : 0, target: 1, requirement: "required" as const,
+    })),
+  ]);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        {["اليوم", "أمس"].map((name, i) => (
+          <button key={name} className={btn} aria-pressed={back === i} onClick={() => setBack(i)}>{name}</button>
+        ))}
+        <button className={btn} aria-pressed={modes.has("excuse")} onClick={() => void toggleMode(day, today, "excuse")}>وضع العذر الشرعي</button>
+        <button className={btn} aria-pressed={modes.has("travel")} onClick={() => void toggleMode(day, today, "travel")}>وضع السفر</button>
+      </div>
+
+      <section className={card}>
+        <p className="font-data text-3xl font-bold tabular-nums">{percent === null ? "—" : `${percent}%`}</p>
+        <progress className="h-2 w-full accent-primary" max={100} value={percent ?? 0} aria-label="نسبة العبادات" />
+      </section>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {prayers.map(([id, name]) => {
+          const status = data.prayers.find((p) => p.prayer === id)?.status;
+          return (
+            <section key={id} className={`${card} ${fard === "exempt" ? "opacity-50" : ""}`}>
+              <h2 className="mb-2 font-bold">{name}</h2>
+              {fard === "exempt" ? <p className="text-muted">معفاة: عذر شرعي</p> : (
+                <div className="flex gap-2">
+                  {([["onTime", "أداء"], ["qada", "قضاء"]] as const).map(([value, label]) => (
+                    <button key={value} className={btn} aria-pressed={status === value}
+                      onClick={() => void setPrayer(day, today, id, status === value ? null : value)}>{label}</button>
+                  ))}
+                  {modes.has("travel") && <span className="self-center text-sm text-muted">سفر: قصر وجمع</span>}
+                </div>
+              )}
+            </section>
+          );
+        })}
+
+        <section className={`${card} ${rawatib === "exempt" ? "opacity-50" : ""}`}>
+          <h2 className="mb-2 font-bold">الرواتب</h2>
+          <div className="flex items-center gap-3">
+            <button className={btn} aria-label="إنقاص ركعتين" disabled={rawatib === "exempt" || data.rakaat <= 0}
+              onClick={() => void setRawatib(day, today, data.rakaat - 2)}>-</button>
+            <span dir="ltr" className="font-data tabular-nums">{data.rakaat} / {TARGET}</span>
+            <button className={btn} aria-label="زيادة ركعتين" disabled={rawatib === "exempt" || data.rakaat >= TARGET}
+              onClick={() => void setRawatib(day, today, data.rakaat + 2)}>+</button>
+          </div>
+          {rawatib !== "required" && <p className="mt-2 text-sm text-muted">{rawatib === "exempt" ? "معفاة: عذر شرعي" : "اختيارية في السفر"}</p>}
+        </section>
+
+        <section className={card}>
+          <h2 className="mb-2 font-bold">الأذكار</h2>
+          <div className="flex gap-2">
+            {([["morning", "الصباح"], ["evening", "المساء"]] as const).map(([period, label]) => {
+              const done = data.adhkar.some((a) => a.period === period && a.done);
+              return (
+                <button key={period} className={btn} aria-pressed={done}
+                  onClick={() => void setAdhkar(day, today, period, !done)}>{label}</button>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
