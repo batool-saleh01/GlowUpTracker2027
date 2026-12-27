@@ -1,12 +1,16 @@
 "use client";
 import { useMemo, useState } from "react";
 import { getDeen, setAdhkar, setPrayer, setRawatib, toggleMode } from "@/data/deen";
+import { getQuran } from "@/data/quran";
 import { useLive } from "@/data/useLive";
 import type { Prayer } from "@/data/types";
 import { addDays } from "@/domain/day/day";
 import { activeModes, requirementFor } from "@/domain/modes/modes";
 import { score } from "@/domain/score/score";
+import { useAdhkarPeriod } from "@/shared/stores/useAdhkarPeriod";
 import { useToday } from "@/shared/stores/useToday";
+import QuranCard from "./QuranCard";
+
 const prayers: [Prayer, string][] = [["fajr", "الفجر"], ["dhuhr", "الظهر"], ["asr", "العصر"], ["maghrib", "المغرب"], ["isha", "العشاء"]];
 const TARGET = 8;
 const card = "rounded-2xl border border-border bg-card p-4";
@@ -14,9 +18,13 @@ const btn = "min-h-11 min-w-11 rounded-xl border border-border px-4 transition d
 
 export default function DeenPage() {
   const today = useToday();
+  const period = useAdhkarPeriod();
   const [back, setBack] = useState(0);
   const day = today ? addDays(today, -back) : "";
-  const query = useMemo(() => async () => (day ? getDeen(day) : null), [day]);
+  const query = useMemo(
+    () => async () => (day ? { ...(await getDeen(day)), quran: await getQuran(day) } : null),
+    [day],
+  );
   const data = useLive(query, null);
   if (!today || !data || data.day !== day) return null;
 
@@ -26,9 +34,10 @@ export default function DeenPage() {
   const percent = score([
     ...prayers.map(([id]) => ({ done: data.prayers.some((p) => p.prayer === id) ? 1 : 0, target: 1, requirement: fard })),
     { done: data.rakaat, target: TARGET, requirement: rawatib },
-    ...(["morning", "evening"] as const).map((period) => ({
-      done: data.adhkar.some((a) => a.period === period && a.done) ? 1 : 0, target: 1, requirement: "required" as const,
+    ...(["morning", "evening"] as const).map((p) => ({
+      done: data.adhkar.some((a) => a.period === p && a.done) ? 1 : 0, target: 1, requirement: "required" as const,
     })),
+    { done: data.quran.today.length ? 1 : 0, target: 1, requirement: "required" as const },
   ]);
 
   return (
@@ -53,7 +62,7 @@ export default function DeenPage() {
             <section key={id} className={`${card} ${fard === "exempt" ? "opacity-50" : ""}`}>
               <h2 className="mb-2 font-bold">{name}</h2>
               {fard === "exempt" ? <p className="text-muted">معفاة: عذر شرعي</p> : (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {([["onTime", "أداء"], ["qada", "قضاء"]] as const).map(([value, label]) => (
                     <button key={value} className={btn} aria-pressed={status === value}
                       onClick={() => void setPrayer(day, today, id, status === value ? null : value)}>{label}</button>
@@ -80,15 +89,22 @@ export default function DeenPage() {
         <section className={card}>
           <h2 className="mb-2 font-bold">الأذكار</h2>
           <div className="flex gap-2">
-            {([["morning", "الصباح"], ["evening", "المساء"]] as const).map(([period, label]) => {
-              const done = data.adhkar.some((a) => a.period === period && a.done);
+            {([["morning", "الصباح"], ["evening", "المساء"]] as const).map(([p, label]) => {
+              const done = data.adhkar.some((a) => a.period === p && a.done);
               return (
-                <button key={period} className={btn} aria-pressed={done}
-                  onClick={() => void setAdhkar(day, today, period, !done)}>{label}</button>
+                <button key={p} className={`${btn} ${back === 0 && period === p ? "ring-2 ring-secondary" : ""}`}
+                  aria-pressed={done} onClick={() => void setAdhkar(day, today, p, !done)}>{label}</button>
               );
             })}
           </div>
         </section>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        {(["recite", "memorize"] as const).map((kind) => (
+          <QuranCard key={`${day}:${kind}`} day={day} today={today} kind={kind}
+            current={data.quran.today.find((l) => l.kind === kind)} last={data.quran.last[kind]} />
+        ))}
       </div>
     </div>
   );
