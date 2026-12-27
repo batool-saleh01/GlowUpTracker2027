@@ -1,6 +1,7 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getDeen, setAdhkar, setPrayer, setRawatib, toggleMode } from "@/data/deen";
+import { getFasting, syncQada } from "@/data/fasting";
 import { getQuran } from "@/data/quran";
 import { useLive } from "@/data/useLive";
 import type { Prayer } from "@/data/types";
@@ -9,6 +10,7 @@ import { activeModes, requirementFor } from "@/domain/modes/modes";
 import { score } from "@/domain/score/score";
 import { useAdhkarPeriod } from "@/shared/stores/useAdhkarPeriod";
 import { useToday } from "@/shared/stores/useToday";
+import FastingSection from "./FastingSection";
 import QuranCard from "./QuranCard";
 
 const prayers: [Prayer, string][] = [["fajr", "الفجر"], ["dhuhr", "الظهر"], ["asr", "العصر"], ["maghrib", "المغرب"], ["isha", "العشاء"]];
@@ -22,13 +24,20 @@ export default function DeenPage() {
   const [back, setBack] = useState(0);
   const day = today ? addDays(today, -back) : "";
   const query = useMemo(
-    () => async () => (day ? { ...(await getDeen(day)), quran: await getQuran(day) } : null),
+    () => async () => (day ? { ...(await getDeen(day)), quran: await getQuran(day), fast: await getFasting(day) } : null),
     [day],
   );
   const data = useLive(query, null);
+
+  useEffect(() => {
+    if (today) void syncQada(today);
+  }, [today, data]);
+
   if (!today || !data || data.day !== day) return null;
 
   const modes = activeModes(data.periods, day);
+  const excuse = modes.has("excuse");
+  const travel = modes.has("travel");
   const fard = requirementFor("fard", modes);
   const rawatib = requirementFor("rawatib", modes);
   const percent = score([
@@ -38,6 +47,9 @@ export default function DeenPage() {
       done: data.adhkar.some((a) => a.period === p && a.done) ? 1 : 0, target: 1, requirement: "required" as const,
     })),
     { done: data.quran.today.length ? 1 : 0, target: 1, requirement: "required" as const },
+    ...(data.fast.month === 9
+      ? [{ done: data.fast.fasted ? 1 : 0, target: 1, requirement: excuse ? ("exempt" as const) : travel ? ("optional" as const) : ("required" as const) }]
+      : []),
   ]);
 
   return (
@@ -46,8 +58,8 @@ export default function DeenPage() {
         {["اليوم", "أمس"].map((name, i) => (
           <button key={name} className={btn} aria-pressed={back === i} onClick={() => setBack(i)}>{name}</button>
         ))}
-        <button className={btn} aria-pressed={modes.has("excuse")} onClick={() => void toggleMode(day, today, "excuse")}>وضع العذر الشرعي</button>
-        <button className={btn} aria-pressed={modes.has("travel")} onClick={() => void toggleMode(day, today, "travel")}>وضع السفر</button>
+        <button className={btn} aria-pressed={excuse} onClick={() => void toggleMode(day, today, "excuse")}>وضع العذر الشرعي</button>
+        <button className={btn} aria-pressed={travel} onClick={() => void toggleMode(day, today, "travel")}>وضع السفر</button>
       </div>
 
       <section className={card}>
@@ -67,7 +79,7 @@ export default function DeenPage() {
                     <button key={value} className={btn} aria-pressed={status === value}
                       onClick={() => void setPrayer(day, today, id, status === value ? null : value)}>{label}</button>
                   ))}
-                  {modes.has("travel") && <span className="self-center text-sm text-muted">سفر: قصر وجمع</span>}
+                  {travel && <span className="self-center text-sm text-muted">سفر: قصر وجمع</span>}
                 </div>
               )}
             </section>
@@ -99,6 +111,8 @@ export default function DeenPage() {
           </div>
         </section>
       </div>
+
+      <FastingSection day={day} today={today} fast={data.fast} excuse={excuse} travel={travel} />
 
       <div className="grid gap-3 md:grid-cols-2">
         {(["recite", "memorize"] as const).map((kind) => (
