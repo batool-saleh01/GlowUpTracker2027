@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+/* الطبيعة المتوازنة (الافتراضي) */
+:root {
+  color-scheme: light dark; /* تلقائي حسب الجهاز */
+  --bg: light-dark(#F7F9F7, #141715);
+  --card: light-dark(#FFFFFF, #1E2220);
+  --border: light-dark(#E2E8E2, #2C3330);
+  --primary: light-dark(#4A6B5D, #7CA392);
+  --on-primary: light-dark(#FFFFFF, #141715);
+  --secondary: light-dark(#C86D51, #E08B70);      /* زخرفة وتعبئة */
+  --secondary-text: light-dark(#1F2A24, #E08B70); /* للنصوص */
+  --text: light-dark(#1F2A24, #E8ECEA);
+  --muted: light-dark(#56635C, #9CA3AF);
+}
+
+/* السكينة الدافئة */
+:root[data-theme="warm"] {
+  --bg: light-dark(#FAF8F5, #0F1613);
+  --card: light-dark(#FFFFFF, #18231E);
+  --border: light-dark(#E9E4DC, #26362F);
+  --primary: light-dark(#1E5641, #4E9F7D);
+  --on-primary: light-dark(#FFFFFF, #0F1613);
+  --secondary: light-dark(#C59B5F, #D9B37C);
+  --secondary-text: light-dark(#3B6978, #D9B37C);
+  --text: light-dark(#1F2421, #EAEFEA);
+  --muted: light-dark(#5C6660, #9AA8A1);
+}
+
+/* التركيز العميق */
+:root[data-theme="focus"] {
+  --bg: light-dark(#F4F6F9, #0B1120);
+  --card: light-dark(#FFFFFF, #151F32);
+  --border: light-dark(#E2E7EE, #24334D);
+  --primary: light-dark(#1B365D, #60A5FA);
+  --on-primary: light-dark(#FFFFFF, #0B1120);
+  --secondary: light-dark(#2A8C82, #2DD4BF);
+  --secondary-text: light-dark(#1A2233, #2DD4BF);
+  --alert: light-dark(#E07A5F, #F48C72);
+  --text: light-dark(#1A2233, #F1F5F9);
+  --muted: light-dark(#526077, #94A3B8);
+}
+
+/* القفل اليدوي */
+:root[data-mode="light"] { color-scheme: light; }
+:root[data-mode="dark"] { color-scheme: dark; }
+
+/* نربط المتغيرات بأسماء Tailwind */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-secondary: var(--secondary);
+  --color-secondary-text: var(--secondary-text);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --font-sans: var(--font-arabic), sans-serif;
+  --font-data: var(--font-inter), var(--font-arabic), sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
