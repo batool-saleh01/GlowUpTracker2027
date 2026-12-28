@@ -1,0 +1,48 @@
+import type { DayKey, Habit, HabitLog, HabitVersion, Schedule } from "@/data/types";
+import { addDays } from "@/domain/day/day";
+import { toHijri, type Offsets } from "@/domain/hijri/hijri";
+
+export type HabitData = { habits: Habit[]; versions: HabitVersion[]; logs: HabitLog[]; offsets: Offsets };
+
+const weekday = (day: DayKey) => new Date(`${day}T00:00:00Z`).getUTCDay();
+/** الأسبوع يبدأ السبت */
+export const weekStart = (day: DayKey) => addDays(day, -((weekday(day) + 1) % 7));
+
+function durationEnd(from: DayKey, length: number, unit: "day" | "week" | "month"): DayKey {
+  if (unit !== "month") return addDays(from, unit === "week" ? length * 7 : length);
+  const [y, m, d] = from.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m + length, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + length, Math.min(d, last))).toISOString().slice(0, 10);
+}
+
+function matches(s: Schedule, day: DayKey, offsets: Offsets): boolean {
+  switch (s.kind) {
+    case "daily":
+    case "weeklyOnce":
+      return true;
+    case "weekdays":
+      return s.days.includes(weekday(day));
+    case "date": {
+      if (s.calendar === "gregorian") return s.date === day;
+      const h = toHijri(day, offsets);
+      return s.date === `${h.year}-${h.key.split("-")[1]}-${h.day}`;
+    }
+    case "duration":
+      return day >= s.from && day < durationEnd(s.from, s.length, s.unit);
+  }
+}
+
+export function habitsOn(day: DayKey, { habits, versions, logs, offsets }: HabitData) {
+  return habits.flatMap((habit) => {
+    if (habit.deletedAt || (habit.archivedFrom && day >= habit.archivedFrom)) return [];
+    const version = versions
+      .filter((v) => !v.deletedAt && v.habitId === habit.id && v.from <= day)
+      .sort((a, b) => a.from.localeCompare(b.from))
+      .at(-1);
+    if (!version || !matches(version.schedule, day, offsets)) return [];
+    const mine = logs.filter((l) => !l.deletedAt && l.habitId === habit.id && l.done);
+    const doneEarlier = mine.some((l) => l.day >= weekStart(day) && l.day < day);
+    if (version.schedule.kind === "weeklyOnce" && doneEarlier) return [];
+    return [{ habit, done: mine.some((l) => l.day === day) }];
+  });
+}

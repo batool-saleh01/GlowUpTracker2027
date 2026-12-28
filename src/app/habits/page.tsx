@@ -1,5 +1,1 @@
-import Placeholder from '@/shared/layout/Placeholder';
-
-export default function Page() {
-  return <Placeholder id='habits' />;
-}
+export { default } from "@/features/habits/HabitsPage";
