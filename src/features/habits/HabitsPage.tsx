@@ -3,8 +3,8 @@ import { useCallback, useState } from "react";
 import { archiveHabit, getHabits, setHabitDone, setMood } from "@/data/habits";
 import { useLive } from "@/data/useLive";
 import { addDays, isEditable } from "@/domain/day/day";
-import { habitsOn, weekStart } from "@/domain/recurrence/recurrence";
-import { score } from "@/domain/score/score";
+import { habitsOn, versionOn, weekStart } from "@/domain/recurrence/recurrence";
+import { habitPercent } from "@/domain/score/habits";
 import { useToday } from "@/shared/stores/useToday";
 import HabitForm, { categories } from "./HabitForm";
 
@@ -16,6 +16,7 @@ export default function HabitsPage() {
   const today = useToday();
   const data = useLive(getHabits, null);
   const [selected, setSelected] = useState("");
+  const [editId, setEditId] = useState("");
   const pin = useCallback((el: HTMLButtonElement | null) => el?.scrollIntoView({ inline: "center", block: "nearest" }), []);
   if (!today || !data) return null;
 
@@ -25,17 +26,16 @@ export default function HabitsPage() {
   // يوم السبت يكون أمس من الأسبوع السابق
   const strip = today === week[0] ? [addDays(today, -1), ...week] : week;
   const list = habitsOn(day, data).filter((i) => i.habit.createdIn === "habits");
-  const percentOn = (d: string) =>
-    score(habitsOn(d, data)
-      .filter((i) => i.habit.createdIn === "habits" && i.habit.category !== "deen")
-      .map((i) => ({ done: i.done ? 1 : 0, target: 1, requirement: "required" as const })));
   const mood = data.moods.find((m) => m.day === day)?.value;
+
+  const habit = data.habits.find((h) => h.id === editId);
+  const schedule = habit && versionOn(data.versions, habit.id, today)?.schedule;
 
   return (
     <div className="space-y-4">
       <div className="flex gap-2 overflow-x-auto scroll-smooth pb-1">
         {strip.map((d) => {
-          const percent = d > today ? null : percentOn(d);
+          const percent = d > today ? null : habitPercent(d, data);
           const face = moods.find(([v]) => v === data.moods.find((m) => m.day === d)?.value)?.[1];
           return (
             <button key={d} ref={d === today ? pin : undefined} disabled={d > today} aria-pressed={d === day}
@@ -49,16 +49,21 @@ export default function HabitsPage() {
       </div>
 
       {!editable && <p className="text-muted">هذا اليوم للقراءة فقط.</p>}
-      <HabitForm today={today} />
+      {habit && schedule ? (
+        <HabitForm key={habit.id} today={today} createdIn="habits" editing={{ habit, schedule }} onDone={() => setEditId("")} />
+      ) : (
+        <HabitForm key="new" today={today} createdIn="habits" />
+      )}
 
       <ul className="space-y-2">
-        {list.map(({ habit, done }) => (
-          <li key={habit.id} className="flex items-center gap-2 rounded-2xl border border-border bg-card p-3">
-            <button className={btn} aria-pressed={done} aria-label={`إنجاز ${habit.name}`} disabled={!editable}
-              onClick={() => void setHabitDone(day, today, habit.id, !done)}>✓</button>
-            <span className="flex-1">{habit.name}</span>
-            <span className="text-sm text-muted">{categories[habit.category]}</span>
-            <button className="min-h-11 px-2 text-sm text-muted" onClick={() => void archiveHabit(habit.id, today)}>أرشفة</button>
+        {list.map(({ habit: h, done }) => (
+          <li key={h.id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3">
+            <button className={btn} aria-pressed={done} aria-label={`إنجاز ${h.name}`} disabled={!editable}
+              onClick={() => void setHabitDone(day, today, h.id, !done)}>✓</button>
+            <span className="flex-1">{h.name}</span>
+            <span className="text-sm text-muted">{categories[h.category]}</span>
+            <button className="min-h-11 px-2 text-sm text-muted" onClick={() => setEditId(h.id)}>تعديل</button>
+            <button className="min-h-11 px-2 text-sm text-muted" onClick={() => void archiveHabit(h.id, today)}>أرشفة</button>
           </li>
         ))}
       </ul>

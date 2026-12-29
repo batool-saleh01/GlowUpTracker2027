@@ -32,17 +32,24 @@ function matches(s: Schedule, day: DayKey, offsets: Offsets): boolean {
   }
 }
 
+export function versionOn(versions: HabitVersion[], habitId: string, day: DayKey) {
+  return versions
+    .filter((v) => !v.deletedAt && v.habitId === habitId && v.from <= day)
+    .sort((a, b) => a.from.localeCompare(b.from))
+    .at(-1);
+}
+
 export function habitsOn(day: DayKey, { habits, versions, logs, offsets }: HabitData) {
   return habits.flatMap((habit) => {
     if (habit.deletedAt || (habit.archivedFrom && day >= habit.archivedFrom)) return [];
-    const version = versions
-      .filter((v) => !v.deletedAt && v.habitId === habit.id && v.from <= day)
-      .sort((a, b) => a.from.localeCompare(b.from))
-      .at(-1);
+    const version = versionOn(versions, habit.id, day);
     if (!version || !matches(version.schedule, day, offsets)) return [];
     const mine = logs.filter((l) => !l.deletedAt && l.habitId === habit.id && l.done);
-    const doneEarlier = mine.some((l) => l.day >= weekStart(day) && l.day < day);
-    if (version.schedule.kind === "weeklyOnce" && doneEarlier) return [];
-    return [{ habit, done: mine.some((l) => l.day === day) }];
+    const weekly = version.schedule.kind === "weeklyOnce";
+    if (weekly && mine.some((l) => l.day >= weekStart(day) && l.day < day)) return [];
+    const done = mine.some((l) => l.day === day);
+    // الأسبوعية تدخل النسبة يوم إنجازها، أو الجمعة إن لم تُنجز
+    const counts = !weekly || done || weekday(day) === 5;
+    return [{ habit, version, done, counts }];
   });
 }
