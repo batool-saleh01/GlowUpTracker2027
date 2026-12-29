@@ -4,12 +4,10 @@ import { addDays } from "@/domain/day/day";
 export type Builtin = "excuse" | "travel";
 export type Requirement = "required" | "optional" | "exempt";
 
+export const covers = (p: ModePeriod, day: DayKey) => !p.deletedAt && p.from <= day && (!p.to || day <= p.to);
+
 export function activeModes(periods: ModePeriod[], day: DayKey): Set<Builtin> {
-  return new Set(
-    periods
-      .filter((p) => !p.deletedAt && p.from <= day && (!p.to || day <= p.to))
-      .map((p) => p.modeId as Builtin),
-  );
+  return new Set(periods.filter((p) => covers(p, day)).map((p) => p.modeId as Builtin));
 }
 
 export function requirementFor(item: "fard" | "rawatib" | "adhkar", modes: ReadonlySet<Builtin>): Requirement {
@@ -19,9 +17,9 @@ export function requirementFor(item: "fard" | "rawatib" | "adhkar", modes: Reado
 }
 
 /** يعيد السجلات التي يجب حفظها عند تبديل الوضع ابتداءً من يوم محدد */
-export function planToggle(periods: ModePeriod[], mode: Builtin, day: DayKey, id: string, now: number): ModePeriod[] {
-  const mine = periods.filter((p) => !p.deletedAt && p.modeId === mode);
-  const on = activeModes(mine, day).has(mode);
+export function planToggle(periods: ModePeriod[], modeId: string, day: DayKey, id: string, now: number): ModePeriod[] {
+  const mine = periods.filter((p) => !p.deletedAt && p.modeId === modeId);
+  const on = mine.some((p) => covers(p, day));
   const changes = mine
     .filter((p) => (on ? !p.to || p.to >= day : p.from > day))
     .map((p) =>
@@ -29,5 +27,5 @@ export function planToggle(periods: ModePeriod[], mode: Builtin, day: DayKey, id
         ? { ...p, deletedAt: now, updatedAt: now }
         : { ...p, to: addDays(day, -1), updatedAt: now },
     );
-  return on ? changes : [...changes, { id, modeId: mode, from: day, createdAt: now, updatedAt: now }];
+  return on ? changes : [...changes, { id, modeId, from: day, createdAt: now, updatedAt: now }];
 }
