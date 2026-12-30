@@ -8,7 +8,7 @@ const weekday = (day: DayKey) => new Date(`${day}T00:00:00Z`).getUTCDay();
 /** الأسبوع يبدأ السبت */
 export const weekStart = (day: DayKey) => addDays(day, -((weekday(day) + 1) % 7));
 
-function durationEnd(from: DayKey, length: number, unit: "day" | "week" | "month"): DayKey {
+export function durationEnd(from: DayKey, length: number, unit: "day" | "week" | "month"): DayKey {
   if (unit !== "month") return addDays(from, unit === "week" ? length * 7 : length);
   const [y, m, d] = from.split("-").map(Number);
   const last = new Date(Date.UTC(y, m + length, 0)).getUTCDate();
