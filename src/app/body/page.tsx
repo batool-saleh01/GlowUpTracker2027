@@ -1,5 +1,10 @@
-import Placeholder from '@/shared/layout/Placeholder';
+import BodyPage from "@/features/body/BodyPage";
+import LockGate from "@/features/body/LockGate";
 
 export default function Page() {
-  return <Placeholder id='body' />;
+  return (
+    <LockGate>
+      <BodyPage />
+    </LockGate>
+  );
 }

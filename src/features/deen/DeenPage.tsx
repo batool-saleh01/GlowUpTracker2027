@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { getBody } from "@/data/body";
 import { getDeen, toggleMode } from "@/data/deen";
 import { getFasting, syncQada } from "@/data/fasting";
 import { getHabits } from "@/data/habits";
@@ -33,6 +34,7 @@ export default function DeenPage() {
       fast: await getFasting(day),
       habits: await getHabits(),
       custom: await getModeData(),
+      male: (await getBody()).profile?.sex === "male",
     } : null,
     [day],
   );
@@ -67,7 +69,9 @@ export default function DeenPage() {
         {["اليوم", "أمس"].map((name, i) => (
           <button key={name} className={btn} aria-pressed={back === i} onClick={() => setBack(i)}>{name}</button>
         ))}
-        <button className={btn} aria-pressed={excuse} onClick={() => void toggleMode(day, today, "excuse")}>وضع العذر الشرعي</button>
+        {!data.male && (
+          <button className={btn} aria-pressed={excuse} onClick={() => void toggleMode(day, today, "excuse")}>وضع العذر الشرعي</button>
+        )}
         <button className={btn} aria-pressed={travel} onClick={() => void toggleMode(day, today, "travel")}>وضع السفر</button>
       </div>
 

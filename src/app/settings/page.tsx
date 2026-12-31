@@ -1,5 +1,6 @@
 import AppearanceSettings from "@/features/settings/AppearanceSettings";
 import BackupSettings from "@/features/settings/BackupSettings";
+import CsvExport from "@/features/settings/CsvExport";
 import DateSettings from "@/features/settings/DateSettings";
 import ModeSettings from "@/features/settings/ModeSettings";
 import QadaSettings from "@/features/settings/QadaSettings";
@@ -12,6 +13,7 @@ export default function Page() {
       <ModeSettings />
       <QadaSettings />
       <BackupSettings />
+      <CsvExport />
     </div>
   );
 }
