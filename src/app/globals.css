@@ -68,3 +68,5 @@ body {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+:root[data-font="tajawal"] { --font-arabic: var(--font-tajawal); }

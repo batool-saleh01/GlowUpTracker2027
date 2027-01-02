@@ -1,6 +1,9 @@
 "use client";
 import { useState, type ChangeEvent } from "react";
 import { exportBackup, importBackup, tableNames } from "@/data/backup";
+import { getReminder } from "@/data/prefs";
+import { setSetting } from "@/data/settings";
+import { useLive } from "@/data/useLive";
 import { parseBackup, type Backup } from "@/domain/backup/backup";
 import { dayKeyOf } from "@/domain/day/day";
 import { useAppearance } from "@/shared/stores/appearance";
@@ -8,6 +11,7 @@ import { useAppearance } from "@/shared/stores/appearance";
 const btn = "min-h-11 rounded-xl border border-border px-4 active:scale-[0.98]";
 
 export default function BackupSettings() {
+  const reminder = useLive(getReminder, null);
   const [pending, setPending] = useState<Backup | null>(null);
   const [message, setMessage] = useState("");
 
@@ -19,6 +23,7 @@ export default function BackupSettings() {
     a.download = `glow-up-backup-${dayKeyOf(new Date(), 0)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    await setSetting("backup:last", dayKeyOf(new Date()));
   }
 
   async function pick(e: ChangeEvent<HTMLInputElement>) {
@@ -55,6 +60,10 @@ export default function BackupSettings() {
         <button className={btn} onClick={() => void download()}>تصدير JSON</button>
         <button className={btn} onClick={() => void protect()}>حماية البيانات</button>
       </div>
+      <label className="flex min-h-11 items-center gap-2">
+        <input type="checkbox" checked={reminder?.enabled ?? false} onChange={(e) => void setSetting("backup:remind", e.target.checked)} />
+        ذكّريني كل أسبوع
+      </label>
       <label className="block">
         <span className="mb-1 block">استيراد نسخة</span>
         <input type="file" accept="application/json,.json" className="min-h-11" onChange={(e) => void pick(e)} />
